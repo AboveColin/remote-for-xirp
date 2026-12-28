@@ -53,11 +53,17 @@ func portHolder(addr string) string {
 		return ""
 	}
 	out, err := exec.Command("lsof", "-nP", "-iTCP:"+port, "-sTCP:LISTEN", "-Fcp").Output()
-	if err != nil || len(out) == 0 {
+	if err != nil {
 		return ""
 	}
+	return holderFrom(string(out))
+}
+
+// holderFrom reads what lsof prints with -Fcp: one line for each field, p for the pid and
+// c for the command.
+func holderFrom(lsof string) string {
 	var pid, cmd string
-	for _, line := range strings.Split(string(out), "\n") {
+	for line := range strings.SplitSeq(lsof, "\n") {
 		if strings.HasPrefix(line, "p") {
 			pid = line[1:]
 		}
@@ -233,7 +239,7 @@ func cmdInstall(args []string) error {
 	// out, the result was a service that was installed, enabled, and not running.
 	// So wait for it to actually be gone.
 	_, _ = launchctl("bootout", guiTarget())
-	for i := 0; i < 40; i++ {
+	for range 40 {
 		if _, err := launchctl("print", guiTarget()); err != nil {
 			break // print fails once the job is unloaded, which is what we want
 		}
@@ -292,9 +298,14 @@ func servicePID() string {
 	if err != nil {
 		return ""
 	}
-	for _, line := range strings.Split(out, "\n") {
-		if strings.Contains(line, "pid =") {
-			return strings.TrimSpace(strings.SplitN(line, "=", 2)[1])
+	return pidFrom(out)
+}
+
+// pidFrom finds the pid in the output of launchctl print.
+func pidFrom(printed string) string {
+	for line := range strings.SplitSeq(printed, "\n") {
+		if before, pid, ok := strings.Cut(line, "="); ok && strings.TrimSpace(before) == "pid" {
+			return strings.TrimSpace(pid)
 		}
 	}
 	return ""

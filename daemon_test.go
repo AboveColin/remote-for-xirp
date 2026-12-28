@@ -400,7 +400,7 @@ func TestPoolRunsCallsAtOnce(t *testing.T) {
 	var wg sync.WaitGroup
 	answers := make([]string, poolSize)
 	start := time.Now()
-	for i := 0; i < poolSize; i++ {
+	for i := range poolSize {
 		wg.Add(1)
 		go func(i int) {
 			defer wg.Done()
@@ -435,12 +435,10 @@ func TestPoolExhaustionNamesTheSize(t *testing.T) {
 		time.Sleep(2 * time.Second) // never answers in time
 	})
 	var wg sync.WaitGroup
-	for i := 0; i < poolSize; i++ {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+	for range poolSize {
+		wg.Go(func() {
 			_, _ = client.Call(map[string]any{"type": "session:get", "sessionId": "x"}, "session:get", 1500*time.Millisecond)
-		}()
+		})
 	}
 	// Let the pool fill before asking for one more.
 	time.Sleep(300 * time.Millisecond)

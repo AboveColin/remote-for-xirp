@@ -45,7 +45,7 @@ func TestStoreFillsItselfOnceOnFirstRead(t *testing.T) {
 	if got := len(live.sessionRows()); got != 1 {
 		t.Fatalf("sessions after the first read: %d, want 1", got)
 	}
-	for i := 0; i < 20; i++ {
+	for range 20 {
 		live.sessionRows()
 		live.projectRows()
 		live.session("s1")
@@ -71,7 +71,7 @@ func TestColdStoreDoesNotRetryOnEveryRead(t *testing.T) {
 	live.mu.Lock()
 	live.triedAt = time.Now()
 	live.mu.Unlock()
-	for i := 0; i < 10; i++ {
+	for range 10 {
 		live.sessionRows()
 	}
 	if got := f.countOf("sessions:list"); got != 0 {
@@ -264,7 +264,7 @@ func TestASlowSubscriberIsDropped(t *testing.T) {
 	ch, stop := live.subscribe()
 	defer stop()
 
-	for i := 0; i < 200; i++ {
+	for range 200 {
 		live.publish(change{Kind: "sessions"})
 	}
 	drained := 0

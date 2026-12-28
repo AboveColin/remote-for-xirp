@@ -51,7 +51,7 @@ Building from source, every CLI subcommand, and pinning which address it serves 
 | **macOS** | Not incidental. The daemon's access token exists only in the Xirp app's process environment, which `ps -E` exposes to the same user and nobody else — so this has to run as you, on that machine. |
 | **Xirp, running** | Sessions come from the local daemon of Xirp itself, Spotify's agent desktop app. This does not replace it: when the app is quit there is nothing to control. |
 | **A phone on the same network** | Or reaching the machine over a VPN. |
-| **Go 1.26+** | Only to build it yourself. Nothing else: no Node, no package manager, no database. |
+| **Go 1.27+** | Only to build it yourself. Nothing else: no Node, no package manager, no database. |
 
 ## What it does
 

@@ -1,6 +1,6 @@
 module github.com/AboveColin/remote-for-xirp
 
-go 1.26
+go 1.27
 
 require (
 	github.com/SherClockHolmes/webpush-go v1.4.0
@@ -9,6 +9,6 @@ require (
 )
 
 require (
-	github.com/golang-jwt/jwt/v5 v5.2.2 // indirect
-	golang.org/x/crypto v0.52.0 // indirect
+	github.com/golang-jwt/jwt/v5 v5.4.0 // indirect
+	golang.org/x/crypto v0.62.0 // indirect
 )

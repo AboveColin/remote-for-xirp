@@ -1,7 +1,6 @@
 package main
 
 import (
-	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -10,6 +9,7 @@ import (
 	"net/http"
 	"strings"
 	"time"
+	"uuid"
 )
 
 // Saved prompts are the ones you keep on the desktop, added to Xirp in 0.19.1. Reading
@@ -48,16 +48,8 @@ const (
 // promptFields is the whole allowed key set. Anything else fails the daemon's validator.
 var promptFields = []string{"id", "name", "prompt", "projectId", "createdAt", "updatedAt"}
 
-// newPromptID makes a version-4 UUID, which is the only id shape the validator accepts.
-func newPromptID() (string, error) {
-	var b [16]byte
-	if _, err := rand.Read(b[:]); err != nil {
-		return "", err
-	}
-	b[6] = (b[6] & 0x0f) | 0x40
-	b[8] = (b[8] & 0x3f) | 0x80
-	return fmt.Sprintf("%x-%x-%x-%x-%x", b[0:4], b[4:6], b[6:8], b[8:10], b[10:16]), nil
-}
+// newPromptID makes a version-4 UUID, which the validator accepts.
+func newPromptID() string { return uuid.NewV4().String() }
 
 // promptRefusal turns the daemon's one-word refusal into something a person can act on.
 func promptRefusal(word string) string {
@@ -134,13 +126,8 @@ func writePrompt(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	rid, err := newPromptID()
-	if err != nil {
-		writeJSON(w, 500, map[string]any{"error": err.Error()})
-		return
-	}
 	res, err := client.Call(map[string]any{
-		"type": "chirp:savedPrompts:set", "prompts": next, "requestId": rid,
+		"type": "chirp:savedPrompts:set", "prompts": next, "requestId": newPromptID(),
 	}, "chirp:savedPrompts", 15*time.Second)
 	if err != nil {
 		writeJSON(w, 502, map[string]any{"error": err.Error()})
@@ -219,11 +206,7 @@ func applyPrompt(current []any, remove, id, name, text string, at time.Time) (ne
 		if id != "" {
 			return nil, nil, fmt.Errorf("no saved prompt with id %s", id)
 		}
-		fresh, idErr := newPromptID()
-		if idErr != nil {
-			return nil, nil, idErr
-		}
-		entry["id"] = fresh
+		entry["id"] = newPromptID()
 		entry["createdAt"] = stamp
 		next = append(next, entry)
 	}

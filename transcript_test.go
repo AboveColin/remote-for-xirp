@@ -203,7 +203,7 @@ func TestATranscriptKeepsOnlyTheTail(t *testing.T) {
 
 func TestTranscriptCacheEvictsTheLeastRecentlyRead(t *testing.T) {
 	_, _ = fakeSquab(t, 3)
-	for i := 0; i < maxTranscripts+2; i++ {
+	for i := range maxTranscripts + 2 {
 		if _, err := client.ParseSession(fmt.Sprintf("s%d", i), 5); err != nil {
 			t.Fatal(err)
 		}
