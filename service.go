@@ -53,11 +53,17 @@ func portHolder(addr string) string {
 		return ""
 	}
 	out, err := exec.Command("lsof", "-nP", "-iTCP:"+port, "-sTCP:LISTEN", "-Fcp").Output()
-	if err != nil || len(out) == 0 {
+	if err != nil {
 		return ""
 	}
+	return holderFrom(string(out))
+}
+
+// holderFrom reads what lsof prints with -Fcp: one line for each field, p for the pid and
+// c for the command.
+func holderFrom(lsof string) string {
 	var pid, cmd string
-	for line := range strings.SplitSeq(string(out), "\n") {
+	for line := range strings.SplitSeq(lsof, "\n") {
 		if strings.HasPrefix(line, "p") {
 			pid = line[1:]
 		}
@@ -292,9 +298,14 @@ func servicePID() string {
 	if err != nil {
 		return ""
 	}
-	for line := range strings.SplitSeq(out, "\n") {
-		if strings.Contains(line, "pid =") {
-			return strings.TrimSpace(strings.SplitN(line, "=", 2)[1])
+	return pidFrom(out)
+}
+
+// pidFrom finds the pid in the output of launchctl print.
+func pidFrom(printed string) string {
+	for line := range strings.SplitSeq(printed, "\n") {
+		if before, pid, ok := strings.Cut(line, "="); ok && strings.TrimSpace(before) == "pid" {
+			return strings.TrimSpace(pid)
 		}
 	}
 	return ""

@@ -50,7 +50,12 @@ func defaultRouteInterface() string {
 	if err != nil {
 		return ""
 	}
-	for line := range strings.SplitSeq(string(out), "\n") {
+	return interfaceFrom(string(out))
+}
+
+// interfaceFrom finds the interface in the output of route get.
+func interfaceFrom(route string) string {
+	for line := range strings.SplitSeq(route, "\n") {
 		line = strings.TrimSpace(line)
 		if after, ok := strings.CutPrefix(line, "interface:"); ok {
 			return strings.TrimSpace(after)
