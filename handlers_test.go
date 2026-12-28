@@ -235,17 +235,15 @@ func TestStoreIsSafeForConcurrentUse(t *testing.T) {
 	live.projects["p1"] = map[string]any{"id": "p1", "name": "webapp", "defaultBranch": "main"}
 	live.mu.Unlock()
 	var wg sync.WaitGroup
-	for i := 0; i < 8; i++ {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+	for range 8 {
+		wg.Go(func() {
 			if got := projectNames()["p1"]; got != "" && got != "webapp" {
 				t.Errorf("project name = %q", got)
 			}
 			if got := projectBase("p1"); got != "" && got != "main" {
 				t.Errorf("project base = %q", got)
 			}
-		}()
+		})
 	}
 	wg.Wait()
 

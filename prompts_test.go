@@ -18,11 +18,8 @@ var (
 )
 
 func TestNewPromptIDMatchesTheDaemonsPattern(t *testing.T) {
-	for i := 0; i < 200; i++ {
-		id, err := newPromptID()
-		if err != nil {
-			t.Fatalf("newPromptID: %v", err)
-		}
+	for range 200 {
+		id := newPromptID()
 		if !promptUUID.MatchString(id) {
 			t.Fatalf("id %q does not match the daemon's pattern", id)
 		}

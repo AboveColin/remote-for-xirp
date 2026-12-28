@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -62,7 +63,7 @@ func discover() (Creds, error) {
 	// Ask who is listening. That pid's environment holds the matching token.
 	if c.Port != "" {
 		if out, err := exec.Command("lsof", "-nP", "-iTCP:"+c.Port, "-sTCP:LISTEN", "-t").Output(); err == nil {
-			for _, pid := range strings.Fields(string(out)) {
+			for pid := range strings.FieldsSeq(string(out)) {
 				if tok := tokenOfPID(pid); tok != "" {
 					c.Token = tok
 					return c, nil
@@ -79,7 +80,7 @@ func discover() (Creds, error) {
 		return c, fmt.Errorf("no Xirp process found (is the app running?): %w", err)
 	}
 	var anyToken, anyPort string
-	for _, pid := range strings.Fields(string(out)) {
+	for pid := range strings.FieldsSeq(string(out)) {
 		env, err := exec.Command("ps", "-E", "-o", "command=", "-p", pid).Output()
 		if err != nil {
 			continue
@@ -167,7 +168,7 @@ type Client struct {
 
 func NewClient() *Client {
 	c := &Client{free: make(chan *conn, poolSize)}
-	for i := 0; i < poolSize; i++ {
+	for range poolSize {
 		c.free <- &conn{}
 	}
 	return c
@@ -186,7 +187,7 @@ func (c *Client) take(timeout time.Duration) (*conn, error) {
 
 // Close drops every idle socket and keeps the pool whole, so a client stays usable.
 func (c *Client) Close() {
-	for i := 0; i < poolSize; i++ {
+	for range poolSize {
 		select {
 		case cn := <-c.free:
 			cn.drop()
@@ -310,10 +311,8 @@ func (cn *conn) call(req map[string]any, wantType string, timeout time.Duration,
 			}
 			continue
 		}
-		for _, et := range errTypes {
-			if mt == et {
-				return nil, daemonError(mt, msg)
-			}
+		if slices.Contains(errTypes, mt) {
+			return nil, daemonError(mt, msg)
 		}
 	}
 }

@@ -50,10 +50,10 @@ func defaultRouteInterface() string {
 	if err != nil {
 		return ""
 	}
-	for _, line := range strings.Split(string(out), "\n") {
+	for line := range strings.SplitSeq(string(out), "\n") {
 		line = strings.TrimSpace(line)
-		if strings.HasPrefix(line, "interface:") {
-			return strings.TrimSpace(strings.TrimPrefix(line, "interface:"))
+		if after, ok := strings.CutPrefix(line, "interface:"); ok {
+			return strings.TrimSpace(after)
 		}
 	}
 	return ""

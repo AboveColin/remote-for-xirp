@@ -57,7 +57,7 @@ func portHolder(addr string) string {
 		return ""
 	}
 	var pid, cmd string
-	for _, line := range strings.Split(string(out), "\n") {
+	for line := range strings.SplitSeq(string(out), "\n") {
 		if strings.HasPrefix(line, "p") {
 			pid = line[1:]
 		}
@@ -233,7 +233,7 @@ func cmdInstall(args []string) error {
 	// out, the result was a service that was installed, enabled, and not running.
 	// So wait for it to actually be gone.
 	_, _ = launchctl("bootout", guiTarget())
-	for i := 0; i < 40; i++ {
+	for range 40 {
 		if _, err := launchctl("print", guiTarget()); err != nil {
 			break // print fails once the job is unloaded, which is what we want
 		}
@@ -292,7 +292,7 @@ func servicePID() string {
 	if err != nil {
 		return ""
 	}
-	for _, line := range strings.Split(out, "\n") {
+	for line := range strings.SplitSeq(out, "\n") {
 		if strings.Contains(line, "pid =") {
 			return strings.TrimSpace(strings.SplitN(line, "=", 2)[1])
 		}

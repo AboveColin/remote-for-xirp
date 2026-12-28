@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"log"
+	"maps"
 	"sync"
 	"time"
 )
@@ -123,9 +124,7 @@ func (s *store) permissionRows() []map[string]any {
 	out := make([]map[string]any, 0, len(s.permissions))
 	for _, row := range s.permissions {
 		copied := map[string]any{"expired": true}
-		for k, v := range row {
-			copied[k] = v
-		}
+		maps.Copy(copied, row)
 		if at, ok := row["seenAt"].(time.Time); ok {
 			copied["expired"] = time.Since(at) > permissionGrace
 			delete(copied, "seenAt")

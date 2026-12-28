@@ -44,7 +44,7 @@ func TestEventStreamCarriesChanges(t *testing.T) {
 	}
 
 	// Wait for the subscription to land, then publish.
-	for i := 0; i < 100; i++ {
+	for range 100 {
 		live.mu.RLock()
 		n := len(live.subs)
 		live.mu.RUnlock()
@@ -83,7 +83,7 @@ func TestEventStreamCapNamesTheLimit(t *testing.T) {
 			res.Body.Close()
 		}
 	}()
-	for i := 0; i < maxStreams; i++ {
+	for i := range maxStreams {
 		res, err := http.Get(srv.URL)
 		if err != nil {
 			t.Fatalf("stream %d: %v", i, err)
@@ -116,7 +116,7 @@ func TestClosingAStreamReleasesItsSubscription(t *testing.T) {
 	if err != nil {
 		t.Fatalf("connect: %v", err)
 	}
-	for i := 0; i < 100; i++ {
+	for range 100 {
 		live.mu.RLock()
 		n := len(live.subs)
 		live.mu.RUnlock()
@@ -127,7 +127,7 @@ func TestClosingAStreamReleasesItsSubscription(t *testing.T) {
 	}
 	res.Body.Close()
 
-	for i := 0; i < 200; i++ {
+	for range 200 {
 		live.publish(change{Kind: "sessions"})
 		live.mu.RLock()
 		n := len(live.subs)

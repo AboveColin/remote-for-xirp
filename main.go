@@ -532,8 +532,7 @@ func handlePermissionRespond(w http.ResponseWriter, r *http.Request) {
 	// waiting for an answer that is never coming. It holds a request for
 	// Math.min(timeout, 500) ms, so expired is the normal case from a phone.
 	if _, err := client.Call(req, "permission:resolved", 3*time.Second); err != nil {
-		var te timeoutError
-		if errors.As(err, &te) {
+		if _, ok := errors.AsType[timeoutError](err); ok {
 			writeJSON(w, 409, map[string]any{
 				"error": "that request had already expired: Xirp holds a permission request for about half a second before the agent's own dialog takes over",
 			})

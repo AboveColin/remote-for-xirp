@@ -183,11 +183,10 @@ func sessionFileDiff(w http.ResponseWriter, r *http.Request, id string) {
 	truncated := false
 	if len(diff) > diffTextCap {
 		// Cut on a line boundary so the last line shown is a whole line.
-		cut := strings.LastIndex(diff[:diffTextCap], "\n")
-		if cut < 0 {
-			cut = diffTextCap
+		diff = diff[:diffTextCap]
+		if whole, _, ok := strings.CutLast(diff, "\n"); ok {
+			diff = whole
 		}
-		diff = diff[:cut]
 		truncated = true
 	}
 	writeJSON(w, 200, map[string]any{

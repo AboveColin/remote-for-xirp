@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
 	"os/exec"
 	"sync"
@@ -114,9 +115,7 @@ func topUp(sessionID string, held *sessionTranscript) error {
 // answer shapes the reply the detail endpoint sends, newest `limit` messages last.
 func (t *sessionTranscript) answer(limit int) map[string]any {
 	out := make(map[string]any, len(t.aggregates)+3)
-	for k, v := range t.aggregates {
-		out[k] = v
-	}
+	maps.Copy(out, t.aggregates)
 	msgs := t.messages
 	total := t.dropped + len(msgs)
 	if limit > 0 && len(msgs) > limit {
