@@ -192,8 +192,30 @@ jobs:
       - name: Produce the asset links file the origin has to serve
         working-directory: build
         run: |
+          set -eu
+          fingerprint=$(keytool -list -v -keystore android.keystore -alias "$KEY_ALIAS" \
+            -storepass "$BUBBLEWRAP_KEYSTORE_PASSWORD" | sed -n 's/^.*SHA256: //p' | head -1)
+          bubblewrap fingerprint add "$fingerprint" --name=signing-key --manifest=./twa-manifest.json
           bubblewrap fingerprint generateAssetLinks --manifest=./twa-manifest.json --output=assetlinks.json
           cat assetlinks.json
+
+      - name: Check the app and the asset links file
+        working-directory: build
+        run: |
+          set -eu
+          tools="$ANDROID_HOME/build-tools/36.1.0"
+          "$tools/apksigner" verify --print-certs app-release-signed.apk
+          "$tools/aapt2" dump badging app-release-signed.apk | grep "^package: name='$PACKAGE_ID'"
+          certificate=$("$tools/apksigner" verify --print-certs app-release-signed.apk | sed -n 's/^.*certificate SHA-256 digest: //p' | head -1)
+          node -e '
+            const [certificate, packageId] = process.argv.slice(1);
+            const { target } = JSON.parse(require("fs").readFileSync("assetlinks.json", "utf8"))[0] ?? {};
+            const fingerprints = (target?.sha256_cert_fingerprints ?? []).map((one) => one.replaceAll(":", "").toLowerCase());
+            if (target?.package_name !== packageId || !fingerprints.includes(certificate)) {
+              console.error("assetlinks.json does not belong to this app");
+              process.exit(1);
+            }
+          ' "$certificate" "$PACKAGE_ID"
 
       - name: Upload
         uses: actions/upload-artifact@v7
