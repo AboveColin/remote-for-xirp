@@ -169,9 +169,9 @@ jobs:
         working-directory: build
         run: |
           set -eu
-          # update materialises the Android project from the manifest; skipPwaValidation
+          # update materialises the Android project from the manifest. skipPwaValidation
           # is required because the origin is usually private and cannot be fetched here.
-          bubblewrap update --manifest=./twa-manifest.json --skipPwaValidation
+          bubblewrap update --manifest=./twa-manifest.json --skipVersionUpgrade
           bubblewrap build --manifest=./twa-manifest.json --skipPwaValidation
           ls -la *.apk *.aab 2>/dev/null || true
 
