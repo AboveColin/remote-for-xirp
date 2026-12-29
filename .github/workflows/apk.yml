@@ -50,6 +50,8 @@ jobs:
           ln -s "$ANDROID_HOME"/* "$sdk"/
           ln -s "$ANDROID_HOME/cmdline-tools/latest/bin" "$sdk/bin"
           echo "{ \"jdkPath\": \"$JAVA_HOME_17_X64\", \"androidSdkPath\": \"$sdk\" }" > ~/.bubblewrap/config.json
+          # Gradle refuses to choose between two paths.
+          echo "ANDROID_SDK_ROOT=$sdk" >> "$GITHUB_ENV"
 
       - name: Check the inputs and the secrets
         if: github.event_name == 'workflow_dispatch'
