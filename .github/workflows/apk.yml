@@ -164,7 +164,7 @@ jobs:
             "splashScreenFadeOutDuration": 300,
             "enableSiteSettingsShortcut": true,
             "orientation": "default",
-            "minSdkVersion": 23,
+            "minSdkVersion": 24,
             "startUrl": "/",
             "iconUrl": "http://127.0.0.1:8099/icon-512.png",
             "maskableIconUrl": "http://127.0.0.1:8099/icon-512.png",
