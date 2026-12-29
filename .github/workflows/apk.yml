@@ -18,6 +18,12 @@ on:
         description: 'Name shown under the icon'
         required: false
         default: 'Remote For Xirp'
+  # A change to this file or to the icons builds a test app, signed with a key that is thrown away.
+  push:
+    branches: [main]
+    paths: &paths ['.github/workflows/apk.yml', 'web/manifest.json', 'web/icon-*.png']
+  pull_request:
+    paths: *paths
 
 permissions:
   contents: read
@@ -25,6 +31,13 @@ permissions:
 jobs:
   apk:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      ORIGIN: ${{ inputs.origin || 'https://xirp.example.com' }}
+      PACKAGE_ID: ${{ inputs.package_id || 'com.example.xirpremote' }}
+      APP_NAME: ${{ inputs.app_name || 'Remote For Xirp' }}
+      # The image keeps the settings of bubblewrap here, and GitHub points HOME somewhere else.
+      HOME: /root
     # The project's own image has the JDK and Android command line tools already
     # installed, which is most of what makes this build slow and brittle otherwise.
     container:
@@ -33,6 +46,7 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Check the inputs and the secrets
+        if: github.event_name == 'workflow_dispatch'
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -40,7 +54,7 @@ jobs:
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
         run: |
           set -eu
-          case "${{ inputs.origin }}" in
+          case "$ORIGIN" in
             https://*) ;;
             *) echo "The origin must be https: a TWA cannot verify a plain-http origin." >&2; exit 1 ;;
           esac
@@ -71,44 +85,88 @@ jobs:
             exit 1
           fi
 
+      - name: Read the signing key
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          set -eu
+          mkdir -p build
+          echo "$KEYSTORE_B64" | base64 -d > build/android.keystore
+          {
+            echo "BUBBLEWRAP_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD"
+            echo "BUBBLEWRAP_KEY_PASSWORD=$KEY_PASSWORD"
+            echo "KEY_ALIAS=$KEY_ALIAS"
+          } >> "$GITHUB_ENV"
+
+      - name: Make a throwaway key for the test build
+        if: github.event_name != 'workflow_dispatch'
+        run: |
+          set -eu
+          mkdir -p build
+          password=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')
+          echo "::add-mask::$password"
+          keytool=$(command -v keytool || find / -type f -name keytool -not -path '/proc/*' 2>/dev/null | head -1)
+          "$keytool" -genkeypair -keystore build/android.keystore -alias test -keyalg RSA -keysize 2048 \
+            -validity 2 -storepass "$password" -keypass "$password" -dname "CN=Test build"
+          {
+            echo "BUBBLEWRAP_KEYSTORE_PASSWORD=$password"
+            echo "BUBBLEWRAP_KEY_PASSWORD=$password"
+            echo "KEY_ALIAS=test"
+          } >> "$GITHUB_ENV"
+
+      # The origin is usually private, so GitHub cannot fetch the icons there.
+      - name: Serve the icons of this repository
+        run: |
+          set -eu
+          node -e '
+            const { createReadStream } = require("fs");
+            require("http").createServer((request, response) => {
+              const name = require("path").basename(request.url);
+              response.setHeader("Content-Type", name.endsWith(".png") ? "image/png" : "application/json");
+              createReadStream("web/" + name).on("error", () => { response.statusCode = 404; response.end(); }).pipe(response);
+            }).listen(8099, "127.0.0.1");
+          ' > /dev/null 2>&1 &
+          sleep 1
+          node -e 'fetch("http://127.0.0.1:8099/icon-512.png").then((answer) => { if (!answer.ok) process.exit(1); })'
+
       - name: Write the TWA manifest
         run: |
           set -eu
-          mkdir -p build && cd build
-          echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 -d > android.keystore
+          cd build
           # Written here rather than produced by `bubblewrap init`, which is prompt-driven
           # and has no non-interactive mode. Everything in it comes from the inputs or the
           # web manifest this repository already ships.
           cat > twa-manifest.json <<JSON
           {
-            "packageId": "${{ inputs.package_id }}",
-            "host": "$(echo '${{ inputs.origin }}' | sed -e 's|^https://||' -e 's|/.*$||')",
-            "name": "${{ inputs.app_name }}",
+            "packageId": "$PACKAGE_ID",
+            "host": "$(echo "$ORIGIN" | sed -e 's|^https://||' -e 's|/.*$||')",
+            "name": "$APP_NAME",
             "launcherName": "Xirp",
             "display": "standalone",
             "themeColor": "#0e1014",
             "navigationColor": "#0e1014",
             "backgroundColor": "#0e1014",
             "startUrl": "/",
-            "iconUrl": "${{ inputs.origin }}/icon-512.png",
-            "maskableIconUrl": "${{ inputs.origin }}/icon-512.png",
+            "iconUrl": "http://127.0.0.1:8099/icon-512.png",
+            "maskableIconUrl": "http://127.0.0.1:8099/icon-512.png",
             "appVersionName": "1.0.0",
             "appVersionCode": 1,
             "shortcuts": [],
             "generatorApp": "bubblewrap-cli",
-            "webManifestUrl": "${{ inputs.origin }}/manifest.json",
+            "webManifestUrl": "$ORIGIN/manifest.json",
             "fallbackType": "customtabs",
             "enableNotifications": true,
-            "signingKey": { "path": "android.keystore", "alias": "${{ secrets.ANDROID_KEY_ALIAS }}" }
+            "signingKey": { "path": "android.keystore", "alias": "$KEY_ALIAS" }
           }
           JSON
           cat twa-manifest.json
 
       - name: Build and sign
         working-directory: build
-        env:
-          BUBBLEWRAP_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          BUBBLEWRAP_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           set -eu
           # update materialises the Android project from the manifest; skipPwaValidation
