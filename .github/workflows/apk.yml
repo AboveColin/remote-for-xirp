@@ -30,20 +30,26 @@ permissions:
 
 jobs:
   apk:
-    runs-on: ubuntu-latest
+    # This image has Java 17 and the Android build tools that this version of bubblewrap asks for.
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
       ORIGIN: ${{ inputs.origin || 'https://xirp.example.com' }}
       PACKAGE_ID: ${{ inputs.package_id || 'com.example.xirpremote' }}
       APP_NAME: ${{ inputs.app_name || 'Remote For Xirp' }}
-      # The image keeps the settings of bubblewrap here, and GitHub points HOME somewhere else.
-      HOME: /root
-    # The project's own image has the JDK and Android command line tools already
-    # installed, which is most of what makes this build slow and brittle otherwise.
-    container:
-      image: ghcr.io/googlechromelabs/bubblewrap:latest
     steps:
       - uses: actions/checkout@v7
+
+      - name: Install bubblewrap
+        run: |
+          set -eu
+          npm install --global --no-fund --no-audit @bubblewrap/cli@1.28.1
+          # bubblewrap looks for sdkmanager in bin, where older versions of the SDK had it.
+          sdk="$RUNNER_TEMP/android-sdk"
+          mkdir -p "$sdk" ~/.bubblewrap
+          ln -s "$ANDROID_HOME"/* "$sdk"/
+          ln -s "$ANDROID_HOME/cmdline-tools/latest/bin" "$sdk/bin"
+          echo "{ \"jdkPath\": \"$JAVA_HOME_17_X64\", \"androidSdkPath\": \"$sdk\" }" > ~/.bubblewrap/config.json
 
       - name: Check the inputs and the secrets
         if: github.event_name == 'workflow_dispatch'
@@ -109,8 +115,7 @@ jobs:
           mkdir -p build
           password=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')
           echo "::add-mask::$password"
-          keytool=$(command -v keytool || find / -type f -name keytool -not -path '/proc/*' 2>/dev/null | head -1)
-          "$keytool" -genkeypair -keystore build/android.keystore -alias test -keyalg RSA -keysize 2048 \
+          keytool -genkeypair -keystore build/android.keystore -alias test -keyalg RSA -keysize 2048 \
             -validity 2 -storepass "$password" -keypass "$password" -dname "CN=Test build"
           {
             echo "BUBBLEWRAP_KEYSTORE_PASSWORD=$password"
@@ -161,7 +166,7 @@ jobs:
             "startUrl": "/",
             "iconUrl": "http://127.0.0.1:8099/icon-512.png",
             "maskableIconUrl": "http://127.0.0.1:8099/icon-512.png",
-            "appVersionName": "1.0.0",
+            "appVersion": "1.0.0",
             "appVersionCode": 1,
             "shortcuts": [],
             "generatorApp": "bubblewrap-cli",
@@ -180,7 +185,7 @@ jobs:
           # is required because the origin is usually private and cannot be fetched here.
           bubblewrap update --manifest=./twa-manifest.json --skipVersionUpgrade
           bubblewrap build --manifest=./twa-manifest.json --skipPwaValidation
-          ls -la *.apk *.aab 2>/dev/null || true
+          ls -la *.apk *.aab
 
       - name: Produce the asset links file the origin has to serve
         working-directory: build
