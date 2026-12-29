@@ -157,7 +157,6 @@ jobs:
             "appVersionCode": 1,
             "shortcuts": [],
             "generatorApp": "bubblewrap-cli",
-            "webManifestUrl": "$ORIGIN/manifest.json",
             "fallbackType": "customtabs",
             "enableNotifications": true,
             "signingKey": { "path": "android.keystore", "alias": "$KEY_ALIAS" }
